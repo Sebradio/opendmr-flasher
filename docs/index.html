@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenDMR Flasher En Ligne — Baofeng DM-32 / DM-32UV</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f1f5f9;
+      --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.5;
+    }
+    .container { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.45rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .sub a { color: var(--accent); text-decoration: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .card h2 { margin: 0 0 8px; font-size: 1.08rem; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      background: #334155; color: var(--text);
+    }
+    .badge.ok { background: rgba(34,197,94,0.2); color: #4ade80; }
+    .badge.warn { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .badge.err { background: rgba(239,68,68,0.2); color: #f87171; }
+    .info-box {
+      background: rgba(56,189,248,0.08); border-left: 3px solid var(--accent);
+      padding: 10px 12px; border-radius: 6px; font-size: 0.88rem; margin: 10px 0;
+    }
+    .warn-box {
+      background: rgba(245,158,11,0.1); border-left: 3px solid var(--warn);
+      padding: 10px 12px; border-radius: 6px; font-size: 0.88rem; margin: 10px 0;
+    }
+    .err-box {
+      background: rgba(239,68,68,0.12); border-left: 3px solid var(--err);
+      padding: 10px 12px; border-radius: 6px; font-size: 0.88rem; margin: 10px 0;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    button {
+      padding: 9px 14px; background: #2563eb; color: #fff; border: none; border-radius: 8px;
+      cursor: pointer; font-weight: 600; font-size: 0.92rem; transition: opacity 0.15s;
+    }
+    button:hover:not(:disabled) { opacity: 0.9; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary { background: #334155; }
+    button.ok { background: #16a34a; }
+    select {
+      padding: 8px 10px; background: #0f172a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; font-size: 0.9rem; width: 100%;
+    }
+    .check-line { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.9rem; }
+    .check-line input { width: 16px; height: 16px; }
+    progress { width: 100%; height: 14px; margin-top: 10px; accent-color: var(--accent); }
+    #console {
+      background: #020617; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; height: 240px; overflow-y: auto; font-family: Consolas, monospace; font-size: 0.85rem;
+      white-space: pre-wrap; margin-top: 10px;
+    }
+    .log-highlight { color: #fbbf24; font-weight: 700; }
+    .log-err { color: #f87171; }
+    .log-ok { color: #4ade80; }
+    ol.steps { margin: 8px 0 0; padding-left: 18px; font-size: 0.88rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>OpenDMR Flasher En Ligne <span class="badge" id="fwBadge">Chargement...</span> <span class="badge" id="upstreamBadge">GitHub: ...</span></h1>
+      <div class="sub">
+        Sans installation (Web Serial API · Chrome / Edge) ·
+        Source : <a href="https://github.com/va3bpf/OpenDMR" target="_blank">va3bpf/OpenDMR</a> ·
+        <a href="https://github.com/va3bpf/OpenDMR/blob/develop/docs/installation.en.md" target="_blank">Guide officiel</a>
+      </div>
+    </div>
+  </header>
+
+  <div id="browserAlert"></div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. Câble & Vitesse</h2>
+      <div class="sub">Utilisez un câble <strong>CH340</strong> ou <strong>FTDI</strong> (évitez les clones PL2303 bloqués par Windows).</div>
+      <div style="margin-top:10px">
+        <select id="baudSelect">
+          <option value="115200">115200 baud (recommandé, très fiable)</option>
+          <option value="250000">250000 baud (plus rapide)</option>
+        </select>
+      </div>
+      <div class="info-box">
+        Au clic sur un bouton de flash ou de backup, Chrome/Edge vous demandera de sélectionner le port COM du câble.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Backup d'usine <span class="badge" id="backupBadge">Optionnel si contourné</span></h2>
+      <div class="warn-box">
+        La puce <code>data</code> contient la calibration TX/RX unique de votre poste. Sauvegardez-la si vous ne l'avez pas déjà.
+      </div>
+      <div class="btn-row">
+        <button class="secondary" onclick="doBackup('program')">Télécharger Program (.bin)</button>
+        <button class="secondary" onclick="doBackup('data')">Télécharger Data (.bin)</button>
+      </div>
+      <label class="check-line">
+        <input type="checkbox" id="skipBackup" checked />
+        Contourner le backup d'usine (flasher directement)
+      </label>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h2>3. Flasher les deux fichiers OpenDMR (<code>opendmr.bin</code> + <code>opendmr_data.bin</code>)</h2>
+    <div class="info-box">
+      <strong>Pourquoi deux fichiers ?</strong> Le DM-32 possède deux puces Flash séparées et la puce <code>program</code> (1–2 Mo) ne peut pas tout contenir :
+      <ul style="margin:6px 0 0; padding-left:18px">
+        <li><code>opendmr.bin</code> → écrit sur la puce <strong>program</strong> à <code>0xC000</code> (protège le bootloader).</li>
+        <li><code>opendmr_data.bin</code> → écrit sur la puce <strong>data</strong> à <code>0x200000</code> (vocodeurs + accents ; sans lui : <code>NO VOICE DATA</code>).</li>
+      </ul>
+    </div>
+    <ol class="steps">
+      <li><strong>Éteignez</strong> la radio et branchez le câble à fond.</li>
+      <li>Cliquez sur <strong>Étape A</strong>, choisissez le port COM, puis quand la console affiche <code>switch the radio on now</code>, <strong>allumez la radio dans les 30 s sans toucher aucune touche</strong>.</li>
+      <li>Une fois terminé, <strong>éteignez</strong> la radio et répétez avec <strong>Étape B</strong>.</li>
+    </ol>
+    <div class="btn-row">
+      <button id="btnFlashProg" onclick="doFlash('program', 0xC000)">Étape A : Flasher opendmr.bin (0xC000)</button>
+      <button id="btnFlashData" class="ok" onclick="doFlash('data', 0x200000)">Étape B : Flasher opendmr_data.bin (0x200000)</button>
+    </div>
+    <details style="margin-top:12px; font-size:0.86rem; color:var(--muted)">
+      <summary style="cursor:pointer">Optionnel : charger vos propres fichiers .bin locaux</summary>
+      <div class="btn-row" style="margin-top:8px">
+        <label>opendmr.bin : <input type="file" id="customProg" accept=".bin" /></label>
+        <label>opendmr_data.bin : <input type="file" id="customData" accept=".bin" /></label>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2 style="margin:0">Progression & Console <span class="badge" id="statusBadge">Prêt</span></h2>
+    <progress id="progBar" value="0" max="100"></progress>
+    <div id="console">Prêt. Chargement des binaires OpenDMR depuis GitHub Pages...</div>
+  </div>
+</div>
+
+<script type="module">
+import { flashChipWebSerial, backupChipWebSerial } from './dm32_webserial.js';
+
+let fwFiles = { version: null, dumper: null, program: null, data: null };
+let busy = false;
+
+function log(msg, cls = '') {
+  const el = document.getElementById('console');
+  const d = document.createElement('div');
+  if (cls === 'highlight') d.className = 'log-highlight';
+  else if (cls === 'err') d.className = 'log-err';
+  else if (cls === 'ok') d.className = 'log-ok';
+  d.textContent = msg;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setBusy(state, label = 'Prêt') {
+  busy = state;
+  document.querySelectorAll('button').forEach(b => b.disabled = state);
+  const sb = document.getElementById('statusBadge');
+  sb.textContent = label;
+  sb.className = state ? 'badge warn' : 'badge ok';
+}
+
+function onProgress(done, total) {
+  const bar = document.getElementById('progBar');
+  bar.max = Math.max(total, 1);
+  bar.value = done;
+}
+
+async function fetchBytes(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status} sur ${url}`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+async function init() {
+  if (!('serial' in navigator)) {
+    document.getElementById('browserAlert').innerHTML =
+      '<div class="err-box"><strong>Navigateur incompatible :</strong> Web Serial API requiert <strong>Google Chrome</strong> ou <strong>Microsoft Edge</strong> sur ordinateur.</div>';
+    setBusy(true, 'Non supporté');
+    return;
+  }
+
+  try {
+    const ver = await (await fetch('./firmware/version.json')).json();
+    fwFiles.version = ver.tag || 'OpenDMR';
+    fwFiles.dumper = await fetchBytes('./firmware/dumper.bin');
+    fwFiles.program = await fetchBytes('./firmware/opendmr.bin');
+    fwFiles.data = await fetchBytes('./firmware/opendmr_data.bin');
+    const fb = document.getElementById('fwBadge');
+    fb.textContent = `Binaires: ${fwFiles.version}`;
+    fb.className = 'badge ok';
+    log(`Binaires prêts (${fwFiles.version}) : opendmr.bin (${fwFiles.program.length} o) + opendmr_data.bin (${fwFiles.data.length} o).`, 'ok');
+  } catch (e) {
+    document.getElementById('fwBadge').textContent = 'Binaires absents';
+    document.getElementById('fwBadge').className = 'badge err';
+    log(`Erreur chargement binaires : ${e.message}`, 'err');
+  }
+
+  try {
+    const rel = await (await fetch('https://api.github.com/repos/va3bpf/OpenDMR/releases/latest')).json();
+    const ub = document.getElementById('upstreamBadge');
+    const tag = rel.tag_name || '?';
+    if (fwFiles.version === tag) {
+      ub.textContent = `va3bpf/OpenDMR: ${tag} (à jour)`;
+      ub.className = 'badge ok';
+    } else {
+      ub.textContent = `va3bpf/OpenDMR: ${tag} dispo`;
+      ub.className = 'badge warn';
+    }
+  } catch {
+    document.getElementById('upstreamBadge').textContent = 'GitHub: hors ligne';
+  }
+}
+
+async function pickPort() {
+  return await navigator.serial.requestPort();
+}
+
+window.doFlash = async (chipName, startAddr) => {
+  if (busy) return;
+  const skip = document.getElementById('skipBackup').checked;
+  if (!skip && !confirm("Avez-vous bien sauvegardé votre radio avant de flasher ?")) return;
+
+  const customInput = chipName === 'program' ? document.getElementById('customProg') : document.getElementById('customData');
+  let fileBytes = chipName === 'program' ? fwFiles.program : fwFiles.data;
+  if (customInput.files && customInput.files[0]) {
+    fileBytes = new Uint8Array(await customInput.files[0].arrayBuffer());
+  }
+  if (!fwFiles.dumper || !fileBytes) {
+    alert('Les binaires ne sont pas encore chargés.');
+    return;
+  }
+
+  let port;
+  try {
+    port = await pickPort();
+  } catch {
+    return;
+  }
+
+  const baud = parseInt(document.getElementById('baudSelect').value, 10);
+  setBusy(true, `Flash ${chipName}...`);
+  onProgress(0, 100);
+  log(`\n=== Flash ${chipName} à 0x${startAddr.toString(16)} (${baud} baud) ===`);
+  try {
+    await flashChipWebSerial({ port, dumperBytes: fwFiles.dumper, chipName, startAddr, fileBytes, baud, log, onProgress });
+    setBusy(false, 'Succès');
+  } catch (e) {
+    log(`Erreur : ${e.message}`, 'err');
+    setBusy(false, 'Erreur');
+  }
+};
+
+window.doBackup = async (chipName) => {
+  if (busy || !fwFiles.dumper) return;
+  let port;
+  try {
+    port = await pickPort();
+  } catch {
+    return;
+  }
+  const baud = parseInt(document.getElementById('baudSelect').value, 10);
+  setBusy(true, `Backup ${chipName}...`);
+  onProgress(0, 100);
+  log(`\n=== Backup ${chipName} (${baud} baud) ===`);
+  try {
+    const data = await backupChipWebSerial({ port, dumperBytes: fwFiles.dumper, chipName, baud, log, onProgress });
+    const blob = new Blob([data], { type: 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `dm32_${chipName}_backup.bin`;
+    a.click();
+    setBusy(false, 'Backup téléchargé');
+  } catch (e) {
+    log(`Erreur : ${e.message}`, 'err');
+    setBusy(false, 'Erreur');
+  }
+};
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+name: Sync OpenDMR Upstream Release
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check and download latest va3bpf/OpenDMR release
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re, shutil, urllib.request, zipfile
+          from pathlib import Path
+
+          api = "https://api.github.com/repos/va3bpf/OpenDMR/releases/latest"
+          req = urllib.request.Request(api, headers={"User-Agent": "opendmr-flasher-sync"})
+          with urllib.request.urlopen(req, timeout=20) as r:
+              data = json.loads(r.read().decode())
+          tag = data["tag_name"]
+
+          ver_file = Path("docs/firmware/version.json")
+          if ver_file.is_file():
+              cur = json.loads(ver_file.read_text()).get("tag")
+              if cur == tag:
+                  print(f"Already up to date: {tag}")
+                  raise SystemExit(0)
+
+          zip_asset = next((a for a in data["assets"] if re.fullmatch(r"OpenDMR-[0-9].*\.zip", a["name"]) and "timezone" not in a["name"].lower()), None)
+          if not zip_asset:
+              raise SystemExit(f"No OpenDMR-*.zip in {tag}")
+
+          tmp = Path("/tmp/opendmr.zip")
+          urllib.request.urlretrieve(zip_asset["browser_download_url"], tmp)
+
+          sums_asset = next((a for a in data["assets"] if a["name"] == "SHA256SUMS.txt"), None)
+          if sums_asset:
+              sums = urllib.request.urlopen(sums_asset["browser_download_url"]).read().decode()
+              for line in sums.splitlines():
+                  parts = line.strip().split()
+                  if len(parts) >= 2 and parts[-1].lstrip("*") == zip_asset["name"]:
+                      actual = hashlib.sha256(tmp.read_bytes()).hexdigest().lower()
+                      if actual != parts[0].lower():
+                          raise SystemExit("SHA256 mismatch")
+
+          ext = Path("/tmp/opendmr_ext")
+          if ext.exists():
+              shutil.rmtree(ext)
+          with zipfile.ZipFile(tmp) as zf:
+              zf.extractall(ext)
+
+          root = ext if (ext / "opendmr.bin").is_file() else next(p for p in ext.iterdir() if p.is_dir() and (p / "opendmr.bin").is_file())
+          out = Path("docs/firmware")
+          out.mkdir(parents=True, exist_ok=True)
+          shutil.copy2(root / "opendmr.bin", out / "opendmr.bin")
+          shutil.copy2(root / "opendmr_data.bin", out / "opendmr_data.bin")
+          shutil.copy2(root / "tools/backup/dumper/dumper.bin", out / "dumper.bin")
+          ver_file.write_text(json.dumps({"tag": tag}, indent=2) + "\n")
+          print(f"Updated docs/firmware to {tag}")
+          PY
+
+      - name: Commit and push if updated
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/firmware
+          if ! git diff --cached --quiet; then
+            git commit -m "Sync OpenDMR firmware binaries from va3bpf/OpenDMR"
+            git push
+          fi
