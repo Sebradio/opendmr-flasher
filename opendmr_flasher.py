@@ -301,8 +301,8 @@ def has_valid_backup() -> bool:
     )
 
 
-def do_initial_flash(release_dir: Path, port: str, safe_baud: bool) -> None:
-    if not has_valid_backup():
+def do_initial_flash(release_dir: Path, port: str, safe_baud: bool, skip_backup: bool = False) -> None:
+    if not skip_backup and not has_valid_backup():
         print(f"\n{C.RED}{C.BOLD}ATTENTION : Aucun backup validé trouvé dans {DEFAULT_BACKUP_DIR} !{C.RESET}")
         print("La flash DATA contient la calibration TX/RX unique de votre radio.")
         confirm = input("Tapez 'OUI' pour continuer quand même sans backup local : ").strip()
@@ -383,10 +383,16 @@ def main() -> int:
 
     port = select_com_port()
     safe_baud = False
+    skip_backup = "--skip-backup" in sys.argv
 
     while True:
         baud_label = f"{C.YELLOW}115200 (sûr){C.RESET}" if safe_baud else f"{C.GREEN}Auto{C.RESET}"
-        backup_label = f"{C.GREEN}Validé{C.RESET}" if has_valid_backup() else f"{C.RED}Absent{C.RESET}"
+        if has_valid_backup():
+            backup_label = f"{C.GREEN}Validé{C.RESET}"
+        elif skip_backup:
+            backup_label = f"{C.YELLOW}Contourné{C.RESET}"
+        else:
+            backup_label = f"{C.RED}Absent{C.RESET}"
         print(f"\n{C.BOLD}--- Menu Principal ---{C.RESET}")
         print(f"  Port COM : {C.BOLD}{port}{C.RESET} | Vitesse : {baud_label} | Backup : {backup_label}")
         print("  1) Backup complet (OBLIGATOIRE avant 1er flash)")
@@ -396,13 +402,14 @@ def main() -> int:
         print("  5) Restaurer le backup d'usine")
         print("  6) Changer de port COM")
         print("  7) Activer/désactiver le mode vitesse sûre (--baud 115200)")
+        print("  8) Activer/désactiver le contournement du backup d'usine")
         print("  0) Quitter")
 
         choice = input("\nVotre choix : ").strip()
         if choice == "1":
             do_backup(release_dir, port, safe_baud)
         elif choice == "2":
-            do_initial_flash(release_dir, port, safe_baud)
+            do_initial_flash(release_dir, port, safe_baud, skip_backup=skip_backup)
         elif choice == "3":
             do_update(release_dir, port, safe_baud)
         elif choice == "4":
@@ -413,6 +420,8 @@ def main() -> int:
             port = select_com_port(port)
         elif choice == "7":
             safe_baud = not safe_baud
+        elif choice == "8":
+            skip_backup = not skip_backup
         elif choice == "0":
             print("Au revoir !")
             return 0

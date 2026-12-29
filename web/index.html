@@ -135,6 +135,10 @@
         <button class="secondary" id="btnD1" onclick="runAction('backup_data_1')">Data 1/2 (~13m)</button>
         <button class="secondary" id="btnD2" onclick="runAction('backup_data_2')">Data 2/2 (~13m)</button>
       </div>
+      <label class="check-line">
+        <input type="checkbox" id="skipBackup" onchange="onSkipBackupChange()" />
+        Contourner le backup d'usine (flasher directement sans vérification)
+      </label>
       <div class="sub" id="backupInfo" style="margin-top:8px"></div>
     </div>
   </div>
@@ -265,19 +269,7 @@ async function refreshStatus() {
 
   // Backup
   backupOk = d.backup.ok;
-  const bb = document.getElementById('backupBadge');
-  if (backupOk) {
-    bb.textContent = 'Validé (identiques)';
-    bb.className = 'badge ok';
-  } else if (d.backup.program_ok || d.backup.data_ok) {
-    bb.textContent = 'Partiel';
-    bb.className = 'badge warn';
-  } else {
-    bb.textContent = 'Non fait';
-    bb.className = 'badge err';
-  }
-  document.getElementById('backupInfo').textContent =
-    `Program: ${d.backup.program_ok ? '✅' : '❌'} | Data: ${d.backup.data_ok ? '✅' : '❌'} (${d.backup.backup_dir})`;
+  updateBackupBadge(d.backup);
 
   // Task
   const tb = document.getElementById('taskBadge');
@@ -329,8 +321,37 @@ async function downloadRelease() {
   await checkUpstream(false);
 }
 
+let lastBackupState = null;
+
+function updateBackupBadge(b) {
+  if (!b) return;
+  lastBackupState = b;
+  const skip = document.getElementById('skipBackup').checked;
+  const bb = document.getElementById('backupBadge');
+  if (b.ok) {
+    bb.textContent = 'Validé (identiques)';
+    bb.className = 'badge ok';
+  } else if (skip) {
+    bb.textContent = 'Contourné';
+    bb.className = 'badge warn';
+  } else if (b.program_ok || b.data_ok) {
+    bb.textContent = 'Partiel';
+    bb.className = 'badge warn';
+  } else {
+    bb.textContent = 'Non fait';
+    bb.className = 'badge err';
+  }
+  document.getElementById('backupInfo').textContent =
+    `Program: ${b.program_ok ? '✅' : '❌'} | Data: ${b.data_ok ? '✅' : '❌'} (${b.backup_dir})`;
+}
+
+function onSkipBackupChange() {
+  updateBackupBadge(lastBackupState);
+}
+
 async function flashProgram() {
-  if (!backupOk && !confirm("Aucun backup complet validé n'est présent ! Continuer le flash quand même ?")) return;
+  const skip = document.getElementById('skipBackup').checked;
+  if (!backupOk && !skip && !confirm("Aucun backup complet validé n'est présent ! Continuer le flash quand même ?")) return;
   await runAction('flash_program');
 }
 
