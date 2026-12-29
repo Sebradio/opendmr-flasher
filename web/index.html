@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenDMR Flasher — Baofeng DM-32 / DM-32UV</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1020px; margin: 0 auto; padding: 24px 16px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.45rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .sub a { color: var(--accent); text-decoration: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .card h2 { margin: 0 0 8px; font-size: 1.08rem; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      background: #334155; color: var(--text);
+    }
+    .badge.ok { background: rgba(34,197,94,0.2); color: #4ade80; }
+    .badge.warn { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .badge.err { background: rgba(239,68,68,0.2); color: #f87171; }
+    .info-box {
+      background: rgba(56,189,248,0.08); border-left: 3px solid var(--accent);
+      padding: 10px 12px; border-radius: 6px; font-size: 0.88rem; margin: 10px 0;
+    }
+    .warn-box {
+      background: rgba(245,158,11,0.1); border-left: 3px solid var(--warn);
+      padding: 10px 12px; border-radius: 6px; font-size: 0.88rem; margin: 10px 0;
+    }
+    .err-box {
+      background: rgba(239,68,68,0.12); border-left: 3px solid var(--err);
+      padding: 10px 12px; border-radius: 6px; font-size: 0.88rem; margin: 10px 0;
+    }
+    label { display: block; font-size: 0.88rem; color: var(--muted); margin-bottom: 6px; }
+    select, button {
+      font-family: inherit; font-size: 0.92rem; border-radius: 8px; border: 1px solid var(--border);
+    }
+    select {
+      width: 100%; padding: 8px 10px; background: #0f172a; color: var(--text);
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    button {
+      padding: 9px 14px; background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 600;
+      transition: opacity 0.15s;
+    }
+    button:hover:not(:disabled) { opacity: 0.9; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary { background: #334155; }
+    button.ok { background: #16a34a; }
+    button.warn { background: #d97706; }
+    button.danger { background: #dc2626; }
+    .check-line { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.9rem; }
+    .check-line input { width: 16px; height: 16px; }
+    .console-card { margin-top: 16px; }
+    .console-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    #console {
+      background: #020617; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; height: 260px; overflow-y: auto; font-family: Consolas, monospace; font-size: 0.85rem;
+      white-space: pre-wrap;
+    }
+    .log-highlight { color: #fbbf24; font-weight: 700; }
+    .log-err { color: #f87171; }
+    .log-ok { color: #4ade80; }
+    ol.steps { margin: 8px 0 0; padding-left: 18px; font-size: 0.88rem; color: var(--muted); }
+    ol.steps li { margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>OpenDMR Flasher <span class="badge" id="localVerBadge">Local: ...</span> <span class="badge" id="upstreamBadge">GitHub: vérification...</span></h1>
+      <div class="sub">
+        Dépôt officiel : <a href="https://github.com/va3bpf/OpenDMR" target="_blank">va3bpf/OpenDMR</a> ·
+        Guide : <a href="https://github.com/va3bpf/OpenDMR/blob/develop/docs/installation.en.md" target="_blank">installation.en.md</a>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:0">
+      <button class="secondary" onclick="checkUpstream(true)">Vérifier MAJ GitHub</button>
+      <button class="ok" id="btnDownload" onclick="downloadRelease()">Télécharger / MAJ OpenDMR</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Carte Port COM -->
+    <div class="card">
+      <h2>1. Câble & Port COM</h2>
+      <label for="portSelect">Port série détecté :</label>
+      <select id="portSelect" onchange="onPortChange()"></select>
+      <div id="portWarning"></div>
+      <label class="check-line">
+        <input type="checkbox" id="safeBaud" />
+        Mode vitesse sûre (<code>--baud 115200</code>, utile si le CH340 décroche)
+      </label>
+      <div class="btn-row">
+        <button class="secondary" onclick="refreshStatus()">Actualiser ports</button>
+        <button class="secondary" onclick="runAction('speedtest')">Tester vitesse câble</button>
+      </div>
+    </div>
+
+    <!-- Carte Backup -->
+    <div class="card">
+      <h2>2. Backup d'usine <span class="badge" id="backupBadge">Vérification...</span></h2>
+      <div class="warn-box">
+        <strong>Obligatoire avant le 1er flash :</strong> la puce <code>data</code> contient la calibration TX/RX unique de votre radio.
+      </div>
+      <div class="btn-row">
+        <button class="secondary" id="btnP1" onclick="runAction('backup_program_1')">Program 1/2 (~1m)</button>
+        <button class="secondary" id="btnP2" onclick="runAction('backup_program_2')">Program 2/2 (~1m)</button>
+        <button class="secondary" id="btnD1" onclick="runAction('backup_data_1')">Data 1/2 (~13m)</button>
+        <button class="secondary" id="btnD2" onclick="runAction('backup_data_2')">Data 2/2 (~13m)</button>
+      </div>
+      <div class="sub" id="backupInfo" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <!-- Carte Flash initial 2 fichiers -->
+  <div class="card" style="margin-bottom:16px">
+    <h2>3. Flash initial OpenDMR (les 2 fichiers <code>.bin</code>)</h2>
+    <div class="info-box">
+      <strong>Pourquoi deux fichiers ?</strong> Le DM-32 possède deux puces Flash séparées et la puce <code>program</code> (1–2 Mo) est trop petite pour tout contenir :
+      <ul style="margin:6px 0 0; padding-left:18px">
+        <li><code>opendmr.bin</code> (~803 Ko) → écrit dans la puce <strong>program</strong> à <code>0xC000</code> (protège le bootloader).</li>
+        <li><code>opendmr_data.bin</code> (~332 Ko) → écrit dans la puce <strong>data</strong> à <code>0x200000</code> (vocodeurs + accents ; sans lui : <code>NO VOICE DATA</code>).</li>
+      </ul>
+    </div>
+    <ol class="steps">
+      <li><strong>Éteignez</strong> la radio et vérifiez que le câble est bien enfoncé.</li>
+      <li>Cliquez sur le bouton ci-dessous, puis quand la console affiche <code>switch the radio on now (within 30 s)</code>, <strong>allumez la radio dans les 30 s sans toucher aucune touche</strong>.</li>
+      <li>Attendez la fin, <strong>éteignez</strong> la radio, puis passez au fichier suivant.</li>
+    </ol>
+    <div class="btn-row">
+      <button id="btnFlashProg" onclick="flashProgram()">Étape A : Flasher opendmr.bin (0xC000)</button>
+      <button id="btnFlashData" onclick="runAction('flash_data')">Étape B : Flasher opendmr_data.bin (0x200000)</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Carte MAJ future -->
+    <div class="card">
+      <h2>4. Mises à jour futures (en 1 clic)</h2>
+      <div class="info-box">
+        Une fois OpenDMR installé, laissez la radio <strong>allumée normalement</strong> : <code>fw_update.py</code> met à jour <code>opendmr.bin</code> et <code>opendmr_data.bin</code> en une seule fois sans redémarrage manuel.
+      </div>
+      <div class="btn-row">
+        <button class="ok" onclick="runAction('fw_update')">Mettre à jour la radio (fw_update.py)</button>
+      </div>
+    </div>
+
+    <!-- Carte Restauration -->
+    <div class="card">
+      <h2>5. Restauration d'usine</h2>
+      <div class="sub">Réécrit <code>backup/program-1.bin</code> et <code>backup/data-1.bin</code> pour revenir au firmware Baofeng d'origine.</div>
+      <div class="btn-row">
+        <button class="warn" onclick="runAction('restore_program')">Restaurer Program</button>
+        <button class="warn" onclick="runAction('restore_data')">Restaurer Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Console -->
+  <div class="card console-card">
+    <div class="console-header">
+      <h2 style="margin:0">Console en direct <span class="badge" id="taskBadge">Prêt</span></h2>
+      <button class="danger" id="btnStop" onclick="stopTask()" disabled>Arrêter</button>
+    </div>
+    <div id="console">En attente d'une action...</div>
+  </div>
+</div>
+
+<script>
+let logOffset = 0;
+let lastPorts = [];
+let backupOk = false;
+let localVersion = null;
+
+function setButtonsDisabled(running) {
+  document.querySelectorAll('button:not(#btnStop)').forEach(b => b.disabled = running);
+  document.getElementById('btnStop').disabled = !running;
+}
+
+function appendLogs(lines) {
+  if (!lines || !lines.length) return;
+  const el = document.getElementById('console');
+  if (logOffset === 0) el.innerHTML = '';
+  for (const line of lines) {
+    const div = document.createElement('div');
+    const low = line.toLowerCase();
+    if (low.includes('switch the radio on')) div.className = 'log-highlight';
+    else if (low.includes('erreur') || low.includes('error') || low.includes('exception')) div.className = 'log-err';
+    else if (low.includes('succès') || low.includes('terminé (code 0)')) div.className = 'log-ok';
+    div.textContent = line;
+    el.appendChild(div);
+  }
+  el.scrollTop = el.scrollHeight;
+}
+
+function onPortChange() {
+  const sel = document.getElementById('portSelect');
+  const warn = document.getElementById('portWarning');
+  const p = lastPorts.find(x => x.device === sel.value);
+  if (p && p.blocked_pl2303) {
+    warn.innerHTML = '<div class="err-box"><strong>Câble PL2303 clone bloqué par Windows !</strong> Utilisez un câble CH340/FTDI ou l\'ancien pilote Prolific v3.2.0.0.</div>';
+  } else if (p && p.likely) {
+    warn.innerHTML = '<div class="info-box">Câble USB-Série compatible détecté.</div>';
+  } else {
+    warn.innerHTML = '';
+  }
+}
+
+async function refreshStatus() {
+  const r = await fetch(`/api/status?since=${logOffset}`);
+  const d = await r.json();
+
+  // Ports
+  const sel = document.getElementById('portSelect');
+  const prev = sel.value;
+  lastPorts = d.ports || [];
+  sel.innerHTML = '';
+  for (const p of lastPorts) {
+    const opt = document.createElement('option');
+    opt.value = p.device;
+    const tag = p.blocked_pl2303 ? ' [PL2303 BLOQUÉ]' : (p.likely ? ' [Recommandé]' : '');
+    opt.textContent = `${p.device} — ${p.description}${tag}`;
+    sel.appendChild(opt);
+  }
+  if (prev && lastPorts.some(p => p.device === prev)) sel.value = prev;
+  onPortChange();
+
+  // Version locale
+  localVersion = d.local_version;
+  const lv = document.getElementById('localVerBadge');
+  if (localVersion) {
+    lv.textContent = `Local: ${localVersion}`;
+    lv.className = 'badge ok';
+  } else {
+    lv.textContent = 'Local: aucun binaire';
+    lv.className = 'badge warn';
+  }
+
+  // Backup
+  backupOk = d.backup.ok;
+  const bb = document.getElementById('backupBadge');
+  if (backupOk) {
+    bb.textContent = 'Validé (identiques)';
+    bb.className = 'badge ok';
+  } else if (d.backup.program_ok || d.backup.data_ok) {
+    bb.textContent = 'Partiel';
+    bb.className = 'badge warn';
+  } else {
+    bb.textContent = 'Non fait';
+    bb.className = 'badge err';
+  }
+  document.getElementById('backupInfo').textContent =
+    `Program: ${d.backup.program_ok ? '✅' : '❌'} | Data: ${d.backup.data_ok ? '✅' : '❌'} (${d.backup.backup_dir})`;
+
+  // Task
+  const tb = document.getElementById('taskBadge');
+  if (d.task.running) {
+    tb.textContent = d.task.label || 'En cours...';
+    tb.className = 'badge warn';
+    setButtonsDisabled(true);
+  } else {
+    if (d.task.returncode === 0) { tb.textContent = 'Succès'; tb.className = 'badge ok'; }
+    else if (d.task.returncode !== null) { tb.textContent = `Erreur (${d.task.returncode})`; tb.className = 'badge err'; }
+    else { tb.textContent = 'Prêt'; tb.className = 'badge'; }
+    setButtonsDisabled(false);
+  }
+
+  if (d.task.logs && d.task.logs.length) {
+    appendLogs(d.task.logs);
+    logOffset = d.task.total_logs;
+  }
+}
+
+async function checkUpstream(force = false) {
+  const ub = document.getElementById('upstreamBadge');
+  ub.textContent = 'GitHub: vérification...';
+  ub.className = 'badge';
+  const r = await fetch(`/api/upstream?force=${force ? 1 : 0}`);
+  const d = await r.json();
+  if (!d.ok) {
+    ub.textContent = 'GitHub: hors ligne';
+    ub.className = 'badge warn';
+    return;
+  }
+  const tag = d.tag || '?';
+  const upToDate = localVersion && localVersion.includes(tag.replace(/^v/, ''));
+  if (upToDate) {
+    ub.textContent = `GitHub: ${tag} (à jour)`;
+    ub.className = 'badge ok';
+  } else {
+    ub.textContent = `GitHub: ${tag} disponible`;
+    ub.className = 'badge warn';
+  }
+}
+
+async function downloadRelease() {
+  logOffset = 0;
+  const r = await fetch('/api/download', { method: 'POST' });
+  const d = await r.json();
+  if (!d.ok) alert(d.message);
+  await refreshStatus();
+  await checkUpstream(false);
+}
+
+async function flashProgram() {
+  if (!backupOk && !confirm("Aucun backup complet validé n'est présent ! Continuer le flash quand même ?")) return;
+  await runAction('flash_program');
+}
+
+async function runAction(action) {
+  const port = document.getElementById('portSelect').value;
+  const safe_baud = document.getElementById('safeBaud').checked;
+  logOffset = 0;
+  const r = await fetch('/api/action', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, port, safe_baud }),
+  });
+  const d = await r.json();
+  if (!d.ok) alert(d.message);
+  await refreshStatus();
+}
+
+async function stopTask() {
+  await fetch('/api/stop', { method: 'POST' });
+}
+
+refreshStatus().then(() => checkUpstream(false));
+setInterval(refreshStatus, 500);
+</script>
+</body>
+</html>
