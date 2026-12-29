@@ -2,6 +2,9 @@
 
 Assistant web et CLI pour sauvegarder, flasher et mettre à jour un **Baofeng DM-32 / DM-32UV** avec le firmware [OpenDMR](https://github.com/va3bpf/OpenDMR).
 
+## 🌐 Version en ligne (sans installation)
+Accès direct depuis Chrome ou Edge : **https://sebradio.github.io/opendmr-flasher/**
+
 ## Fonctionnalités
 - **Interface web locale** (`web_flasher.py` / `flasher_web.bat`) + mode console (`opendmr_flasher.py` / `flasher.bat`).
 - **Connexion automatique au dépôt `va3bpf/OpenDMR`** : vérifie la dernière release GitHub, télécharge `OpenDMR-<version>.zip` et contrôle `SHA256SUMS.txt`.
