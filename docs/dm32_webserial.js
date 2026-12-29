@@ -82,7 +82,14 @@ class SerialLink {
 
   async open(baudRate = SLOW_BAUD) {
     this.baudRate = baudRate;
-    await this.port.open({ baudRate, bufferSize: 65536 });
+    if (this.port.readable || this.port.writable) {
+      try { await this.port.close(); } catch {}
+    }
+    try {
+      await this.port.open({ baudRate });
+    } catch (err) {
+      throw new Error(`Impossible d'ouvrir le port série (${err.message}). Vérifiez que ce n'est pas le câble PL2303 bloqué (COM38) et qu'aucun autre logiciel (CPS, autre onglet) n'utilise le port.`);
+    }
     this.reader = this.port.readable.getReader();
     this.writer = this.port.writable.getWriter();
     this.buf = new Uint8Array(0);
